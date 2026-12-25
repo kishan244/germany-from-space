@@ -44,16 +44,6 @@ def search(box, start, end, max_cloud):
     return dict(sorted(days.items()))
 
 
-def dn_offset(properties):
-    """What to subtract so a stored number is surface reflectance x 10000.
-
-    From processing baseline 04.00 the raw numbers carry +1000. Earth Search removes it from some
-    files and not others, and says which in `earthsearch:boa_offset_applied`.
-    """
-    new = float(properties.get("s2:processing_baseline", "0")) >= 4
-    return 1000 if new and not properties.get("earthsearch:boa_offset_applied", False) else 0
-
-
 def window(item, asset, bounds, crs, res):
     """Pixels of one band inside `bounds` (in `crs`), resampled to `res` metres; 0 means no data."""
     shape = (round((bounds[3] - bounds[1]) / res), round((bounds[2] - bounds[0]) / res))
@@ -73,8 +63,13 @@ def grid(item, box):
 
 
 def reflectance(item, asset, bounds, crs, res):
-    """Surface reflectance x 10000 as float, NaN where there is no data."""
+    """Surface reflectance x 10000 as float, NaN where there is no data.
+
+    The stored numbers are used as they are. From processing baseline 04.00 the raw product adds 1000,
+    but this collection's files do not carry it, even where the item says
+    `earthsearch:boa_offset_applied: false` or its raster metadata names an offset of -0.1:
+    clear pictures of both kinds have near-zero water. Subtracting it would hide every hot pixel.
+    """
     raw = window(item, asset, bounds, crs, res).astype(np.float32)
-    out = np.maximum(raw - dn_offset(item["properties"]), 1)
-    out[raw == 0] = np.nan
-    return out
+    raw[raw == 0] = np.nan
+    return raw
