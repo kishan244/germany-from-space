@@ -83,7 +83,7 @@ def lorry_section(pictures, toll):
         rows.append([road["id"], "yes" if road["seen"] else "no", len(everything),
                      f"{len(everything) - len(q)} ({1 - len(q) / len(everything):.0%})", len(work), len(sunday),
                      f"{work.finds.median():.0f}", f"{sunday.finds.median():.0f}",
-                     f"{ratio:.2f} " + ("pass" if ratio < 0.6 else "fail"),
+                     f"{ratio:.2f} " + ("pass" if ratio < RULES["lorry"]["sunday_below"] else "fail"),
                      f"{work.control.median():.0f}",
                      f"{np.corrcoef(both.finds, both.toll)[0, 1]:.2f}"])
     out = ["## Lorries\n", table(["stretch", "seen before", "pictures", "lost to cloud", "workdays", "Sundays",
@@ -114,11 +114,13 @@ def versus(name, unit, official, satellite):
 def monthly_section(heat_pictures, lorry_pictures, toll, steel):
     h = evaluate.usable_heat(heat_pictures)
     lo = evaluate.usable_lorry(lorry_pictures)
-    lo = lo[~lo.date.isin(evaluate.sunday_dates(lo.date))]
+    work = lo[pd.to_datetime(lo.date).dt.day_of_week < 5]
     toll_month = evaluate.monthly(toll.index.to_series(), toll)
     last_full = str(pd.Period(toll.index.max(), "M") - 1)
     heat_month = evaluate.monthly(h.date, h.hot)
     rows = [versus("truck toll index", "points", toll_month[:last_full], evaluate.monthly(lo.date, lo.value)),
+            versus("truck toll index, workday pictures only (added after)", "points", toll_month[:last_full],
+                   evaluate.monthly(work.date, work.value)),
             versus("crude steel, all", "kt", steel.crude_kt, heat_month),
             versus("oxygen steel (blast furnace route)", "kt", steel.oxygen_kt, heat_month)]
     return "## Against the official figures, by month\n\n" + table(

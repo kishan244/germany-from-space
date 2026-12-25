@@ -17,7 +17,7 @@ def load(name):
 
 
 def collect(name, places, rules, box_of, read, workers, end):
-    """Append one record per place and new picture day to data/<name>."""
+    """Append the rows of each new picture day to data/<name>."""
     records = load(name)
     for place in places:
         done = set(records[records.id == place["id"]].date)

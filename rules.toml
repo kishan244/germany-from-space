@@ -1,10 +1,11 @@
 # Sites, dates and rules, written down before the satellite pictures of the new sites were read.
-# RULES.md says why; the code reads every number from here.
+# RULES.md says why; the code reads the rules' numbers from here.
 
 [heat]
 since = "2019-01-01"
 b12_min = 3000          # surface reflectance x 10000
 b12_over_b11 = 1.15
+box_m = 1000            # side of the square read around a furnace
 spot_radius_m = 100     # around a furnace position from OpenStreetMap
 max_scene_cloud = 60    # percent, whole-tile filter before anything is read
 max_local_cloud = 0.10  # share of cloud, shadow or snow pixels in the 1 km box around a spot
@@ -17,6 +18,10 @@ max_road_cloud = 0.05   # share of road pixels that are cloud, shadow, snow or m
 road_buffer_m = 20
 control_shift_m = 400   # the road mask moved sideways; anything found there is a false find
 base_year = 2023        # each stretch's middle workday value comes from this year only
+sunday_below = 0.6      # a stretch passes when its middle Sunday is under this share of its middle workday
+
+[compare]
+min_months = 12         # earlier months needed before the satellite guess is scored
 
 # Furnace positions: OpenStreetMap, building names "Hochofen 1", "Hochofen A" and so on.
 # Sites without a furnace position in OpenStreetMap are watched as one box around the works.

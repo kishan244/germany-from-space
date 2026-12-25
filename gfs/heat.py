@@ -13,12 +13,13 @@ def hot_mask(b12, b11):
 
 
 def spot_boxes(site):
-    """The 1 km box around each furnace, or the works box, as longitude and latitude."""
+    """The box around each furnace, or the works box, as longitude and latitude."""
     if "box" in site:
         return {"site": site["box"]}
     out = {}
     for name, (lat, lon) in site["spots"].items():
-        dlat, dlon = 500 / 111_320, 500 / (111_320 * np.cos(np.radians(lat)))
+        half = R["box_m"] / 2
+        dlat, dlon = half / 111_320, half / (111_320 * np.cos(np.radians(lat)))
         out[name] = [lon - dlon, lat - dlat, lon + dlon, lat + dlat]
     return out
 

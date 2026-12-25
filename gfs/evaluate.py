@@ -36,7 +36,7 @@ def weekly_table(heat_pictures, lorry_pictures, toll):
            h.groupby("week").hot.mean().rename("heat_all"),
            h.groupby("week").size().rename("heat_clear_spot_pictures"),
            lo.groupby(["week", "id"]).value.mean().unstack().add_prefix("lorry_"),
-           lo[~lo.date.isin(sunday_dates(lo.date))].groupby("week").value.mean().rename("lorry_all"),
+           lo.groupby("week").value.mean().rename("lorry_all"),
            lo.groupby("week").size().rename("lorry_usable_pictures")]
     table = pd.concat(out, axis=1)
     weeks = pd.date_range(table.index.min(), table.index.max(), freq="7D").strftime("%Y-%m-%d")
@@ -47,11 +47,7 @@ def weekly_table(heat_pictures, lorry_pictures, toll):
     return table.round(3)
 
 
-def sunday_dates(dates):
-    return dates[pd.to_datetime(dates).dt.day_of_week == 6]
-
-
-def nowcast(official, satellite, min_months=12):
+def nowcast(official, satellite, min_months=RULES["compare"]["min_months"]):
     """Guess each month as last month plus b times the satellite change, b from earlier months only.
 
     Both arguments are monthly series indexed "YYYY-MM". Only months that directly follow another

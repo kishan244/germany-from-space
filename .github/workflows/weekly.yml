@@ -11,7 +11,7 @@ concurrency: weekly-table
 jobs:
   table:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350     # a run with few saved records reads years of pictures
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,8 +26,9 @@ jobs:
           key: s2td-model
       - run: pip install -r requirements.txt
       - name: Continue from the last saved records
+        id: restore
         run: |
-          if git ls-remote --exit-code --heads origin update/weekly-data >/dev/null; then
+          if git rev-parse --verify --quiet origin/update/weekly-data >/dev/null; then
             git checkout origin/update/weekly-data -- data/heat_pictures.csv data/lorry_pictures.csv
           fi
       - run: python -m gfs update
@@ -36,6 +37,7 @@ jobs:
           name: weekly-table
           path: data/weekly.csv
       - name: Save the records
+        if: always() && steps.restore.outcome == 'success'   # keep what was read when a later place fails
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

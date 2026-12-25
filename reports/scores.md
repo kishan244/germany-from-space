@@ -58,6 +58,7 @@ A check added after seeing the results, because holidays have little traffic in 
 
 | figure | months compared | simple guess error | satellite guess error | closer |
 |---|---|---|---|---|
-| truck toll index | 29 (2024-07 to 2026-11) | 7.09 points | 7.21 points | simple |
+| truck toll index | 30 (2024-06 to 2026-11) | 7.01 points | 6.91 points | satellite |
+| truck toll index, workday pictures only (added after) | 29 (2024-07 to 2026-11) | 7.09 points | 6.63 points | satellite |
 | crude steel, all | 58 (2022-02 to 2026-11) | 160.84 kt | 166.10 kt | simple |
 | oxygen steel (blast furnace route) | 58 (2022-02 to 2026-11) | 137.98 kt | 141.53 kt | simple |

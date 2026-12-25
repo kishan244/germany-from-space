@@ -56,3 +56,7 @@ No rule above was changed. These were added once the first results were in, and 
 - Beside each heat hit, how often the alarm fires in a period of the same length with no published stop.
 - The lorry correlation again without holiday-like workdays (toll index under 100).
 - Heat alarm lengths other than 3.
+- The monthly lorry comparison again with workday pictures only, because Saturdays and Sundays have less traffic.
+
+A first scoring left Sundays out of the combined lorry value, against the weekly rule above. Its result was
+7.21 points against 7.09 for the simple guess (simple closer). The code now follows the rule.
