@@ -16,6 +16,7 @@ max_scene_cloud = 30
 max_road_cloud = 0.05   # share of road pixels that are cloud, shadow, snow or missing
 road_buffer_m = 20
 control_shift_m = 400   # the road mask moved sideways; anything found there is a false find
+base_year = 2023        # each stretch's middle workday value comes from this year only
 
 # Furnace positions: OpenStreetMap, building names "Hochofen 1", "Hochofen A" and so on.
 # Sites without a furnace position in OpenStreetMap are watched as one box around the works.

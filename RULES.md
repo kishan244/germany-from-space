@@ -31,7 +31,7 @@ A first trial on 25 December 2026 had looked at these, so they prove nothing her
 
 - Method: Fisser and others 2022 (S2TD), their trained random forest and object rules, motorway only.
 - A picture counts for a stretch when less than 5% of its road pixels are cloud, shadow, snow or missing.
-- Weekly value: each stretch's finds divided by that stretch's middle workday value, averaged over the
+- Weekly value: each stretch's finds divided by that stretch's middle workday value of 2023 (no later data leaks into it), averaged over the
   pictures of the week.
 - **False finds:** the same method with the road mask moved 400 m sideways, and the finds on Sundays,
   when most lorries may not drive.
