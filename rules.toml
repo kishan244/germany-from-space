@@ -74,7 +74,7 @@ spot = "site"
 from = "2026-09-20"  # furnace A only; furnace B keeps running, so the works should stay hot
 to = "2026-12-25"
 seen = true
-source = "https://www.ingenieur.de/"
+source = "https://gmk.center/en/news/hkm-is-permanently-closing-blast-furnace-a-in-duisburg/"
 
 [[stop]]
 site = "bremen"
@@ -90,7 +90,7 @@ spot = "site"
 from = "2022-05-20"
 to = "2022-07-06"
 seen = false
-source = "https://eisenhuettenstadt.arcelormittal.com/"
+source = "https://eurometal.net/arcelormittal-restarts-bf-in-germany-after-6-week-maintenance-period/"
 
 [[stop]]
 site = "salzgitter"
