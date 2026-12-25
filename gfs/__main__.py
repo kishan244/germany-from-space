@@ -1,7 +1,7 @@
 """python -m gfs update: read new pictures, then write the weekly table. python -m gfs score: the report."""
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import date, timedelta
+from datetime import date
 
 import pandas as pd
 
@@ -21,10 +21,9 @@ def collect(name, places, rules, box_of, read, workers, end):
     records = load(name)
     for place in places:
         done = set(records[records.id == place["id"]].date)
-        start = rules["since"]
-        if done:  # pictures can be published days late, so look back a little
-            start = str(date.fromisoformat(max(done)) - timedelta(days=15))
-        days = scenes.search(box_of(place), start, end, rules["max_scene_cloud"])
+        # The whole span every time: pictures are published days late, and a day that failed once
+        # may be older than the newest one read.
+        days = scenes.search(box_of(place), rules["since"], end, rules["max_scene_cloud"])
         todo = {d: items for d, items in days.items() if d not in done}
         print(f"{place['id']}: {len(todo)} new picture days", flush=True)
         rows, failed = [], []
