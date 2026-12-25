@@ -47,3 +47,12 @@ A first trial on 25 December 2026 had looked at these, so they prove nothing her
 - **Satellite guess:** last month plus b times the change of the satellite value, with b fitted only on
   earlier months (at least 12 of them).
 - The satellite guess beats the simple guess only if its mean absolute error over the same months is lower.
+
+## Added after looking
+
+No rule above was changed. These were added once the first results were in, and are marked as such in
+`reports/scores.md`:
+
+- Beside each heat hit, how often the alarm fires in a period of the same length with no published stop.
+- The lorry correlation again without holiday-like workdays (toll index under 100).
+- Heat alarm lengths other than 3.

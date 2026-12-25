@@ -5,6 +5,8 @@ import pandas as pd
 from . import evaluate, heat
 from .rules import ROOT, RULES
 
+HOLIDAY_TOLL = 100  # index points; workdays below this are holidays and the days around them
+
 
 def table(header, rows):
     return "\n".join(["| " + " | ".join(header) + " |", "|" + "---|" * len(header),
@@ -93,6 +95,10 @@ def lorry_section(pictures, toll):
         d = days[days.stretches >= least]
         out.append(f"All stretches together, workdays with at least {least} usable: {len(d)} days, "
                    f"correlation with the toll index {np.corrcoef(d.value, d.toll)[0, 1]:.2f}.\n")
+    d = days[days.toll >= HOLIDAY_TOLL]
+    out.append("A check added after seeing the results, because holidays have little traffic in both series: "
+               f"on the {len(d)} workdays with a toll index of {HOLIDAY_TOLL} or more the correlation is "
+               f"{np.corrcoef(d.value, d.toll)[0, 1]:.2f}.\n")
     return "\n".join(out)
 
 
