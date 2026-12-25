@@ -1,0 +1,46 @@
+# Reads the week's new pictures and publishes the weekly table. The table is attached to the run and
+# saved on the branch update/weekly-data; nothing reaches main until someone merges that branch.
+name: weekly table
+on:
+  schedule:
+    - cron: "17 5 * * 1"   # Mondays, after most of the previous week's pictures are published
+  workflow_dispatch:
+permissions:
+  contents: write          # only to push update/weekly-data
+concurrency: weekly-table
+jobs:
+  table:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/gfs
+          key: s2td-model
+      - run: pip install -r requirements.txt
+      - name: Continue from the last saved records
+        run: |
+          if git ls-remote --exit-code --heads origin update/weekly-data >/dev/null; then
+            git checkout origin/update/weekly-data -- data/heat_pictures.csv data/lorry_pictures.csv
+          fi
+      - run: python -m gfs update
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-table
+          path: data/weekly.csv
+      - name: Save the records
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C update/weekly-data
+          git add data/*.csv
+          git diff --cached --quiet && exit 0
+          git commit -m "chore: weekly table"
+          git push --force origin update/weekly-data
