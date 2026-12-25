@@ -14,14 +14,14 @@ def usable_lorry(pictures):
     """Usable pictures with each stretch's finds divided by its middle workday value of the base year."""
     p = pictures[pictures.usable == 1].copy()
     day = pd.to_datetime(p.date)
-    base = p[(day.dt.year == RULES["lorry"]["base_year"]) & (day.dt.dayofweek < 5)]
+    base = p[(day.dt.year == RULES["lorry"]["base_year"]) & (day.dt.day_of_week < 5)]
     p["value"] = p.finds / p.id.map(base.groupby("id").finds.median())
     return p
 
 
 def week_of(dates):
     day = pd.to_datetime(dates)
-    return (day - pd.to_timedelta(day.dt.dayofweek, unit="D")).dt.strftime("%Y-%m-%d")
+    return (day - pd.to_timedelta(day.dt.day_of_week, unit="D")).dt.strftime("%Y-%m-%d")
 
 
 def weekly_table(heat_pictures, lorry_pictures, toll):
@@ -48,7 +48,7 @@ def weekly_table(heat_pictures, lorry_pictures, toll):
 
 
 def sunday_dates(dates):
-    return dates[pd.to_datetime(dates).dt.dayofweek == 6]
+    return dates[pd.to_datetime(dates).dt.day_of_week == 6]
 
 
 def nowcast(official, satellite, min_months=12):

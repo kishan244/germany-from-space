@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from . import evaluate
+from . import evaluate, heat
 from .rules import ROOT, RULES
 
 
@@ -15,6 +15,37 @@ def spans(items):
     return ", ".join(f"{a} to {b}" + (" (seen before)" if seen else "") for a, b, seen in items) or "-"
 
 
+def chance(clear_pictures, stops, days, dark_in_a_row):
+    """Share of windows `days` long, away from every published stop, that overlap an alarm anyway.
+
+    The yardstick for a hit: near 1 means the alarm would have "found" any period of that length.
+    """
+    found = heat.alarms(clear_pictures, dark_in_a_row)
+    length = pd.Timedelta(days=days)
+    windows = [(d, str((pd.Timestamp(d) + length).date())) for d, _ in clear_pictures]
+    last = clear_pictures[-1][0] if clear_pictures else ""
+    windows = [w for w in windows if w[1] <= last and not any(w[0] <= b and a <= w[1] for a, b in stops)]
+    if not windows:
+        return None
+    return sum(any(w[0] <= b and a <= w[1] for a, b in found) for w in windows) / len(windows)
+
+
+def chance_table(pictures, scores):
+    """Every published stop that was hit, beside what chance alone would give."""
+    rows = []
+    for s in scores:
+        p = pictures[(pictures.id == s["id"]) & (pictures.spot == s["spot"]) & (pictures.clear == 1)]
+        p = p.sort_values("date")
+        series = list(zip(p.date, p.hot_pixels))
+        stops = [(x["from"], x["to"]) for x in RULES["stop"] if (x["site"], x["spot"]) == (s["id"], s["spot"])]
+        for a, b, seen in s["hit"]:
+            days = (pd.Timestamp(b) - pd.Timestamp(a)).days
+            share = chance(series, stops, days, RULES["heat"]["dark_in_a_row"])
+            rows.append([s["id"], s["spot"], spans([(a, b, seen)]), days,
+                         "-" if share is None else f"{share:.0%}"])
+    return table(["site", "spot", "stop that was hit", "days", "other periods this long with an alarm"], rows)
+
+
 def heat_section(pictures):
     k = RULES["heat"]["dark_in_a_row"]
     scores = evaluate.heat_scores(pictures, RULES["stop"], k)
@@ -22,6 +53,9 @@ def heat_section(pictures):
                               "false alarms"],
                              [[s["id"], s["spot"], s["pictures"], s["clear"], s["hot_share"], spans(s["hit"]),
                                spans(s["miss"]), spans(s["cloud_gap"]), len(s["false_alarm"])] for s in scores])]
+    out.append("A check added after seeing the results: how often the alarm fires in a period of the same "
+               "length with no published stop.\n")
+    out.append(chance_table(pictures, scores))
     out.append("Alarm length tried afterwards. Only the length 3 row was fixed in advance; the others show "
                "what another choice would have done and are not a result.\n")
     rows = []
