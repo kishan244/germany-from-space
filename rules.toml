@@ -1,0 +1,145 @@
+# Sites, dates and rules, written down before the satellite pictures of the new sites were read.
+# RULES.md says why; the code reads every number from here.
+
+[heat]
+since = "2019-01-01"
+b12_min = 3000          # surface reflectance x 10000
+b12_over_b11 = 1.15
+spot_radius_m = 100     # around a furnace position from OpenStreetMap
+max_scene_cloud = 60    # percent, whole-tile filter before anything is read
+max_local_cloud = 0.10  # share of cloud, shadow or snow pixels in the 1 km box around a spot
+dark_in_a_row = 3       # clear pictures without a hot pixel that raise a "furnace off" alarm
+
+[lorry]
+since = "2023-01-01"
+max_scene_cloud = 30
+max_road_cloud = 0.05   # share of road pixels that are cloud, shadow, snow or missing
+road_buffer_m = 20
+control_shift_m = 400   # the road mask moved sideways; anything found there is a false find
+
+# Furnace positions: OpenStreetMap, building names "Hochofen 1", "Hochofen A" and so on.
+# Sites without a furnace position in OpenStreetMap are watched as one box around the works.
+[[steel]]
+id = "duisburg_tk"
+name = "thyssenkrupp Duisburg-Schwelgern"
+spots = { "1" = [51.50484, 6.73959], "2" = [51.50673, 6.73975] }
+
+[[steel]]
+id = "duisburg_hkm"
+name = "HKM Duisburg-Huckingen"
+box = [6.7016, 51.3584, 6.7330, 51.3793]   # west, south, east, north
+
+[[steel]]
+id = "salzgitter"
+name = "Salzgitter Flachstahl"
+spots = { "A" = [52.15438, 10.39417], "B" = [52.15750, 10.39416], "C" = [52.15552, 10.39656] }
+
+[[steel]]
+id = "bremen"
+name = "ArcelorMittal Bremen"
+spots = { "2" = [53.12504, 8.69268], "3" = [53.12592, 8.68829] }
+
+[[steel]]
+id = "eisenhuettenstadt"
+name = "ArcelorMittal Eisenhuettenstadt"
+box = [14.6150, 52.1620, 14.6500, 52.1750]
+
+[[steel]]
+id = "dillingen"
+name = "ROGESA Dillingen"
+spots = { "4" = [49.34911, 6.73555], "5" = [49.35225, 6.73797] }
+
+# Stoppages published by the companies or the trade press. "seen" marks those already looked at
+# before these rules were written; they do not count as a test.
+[[stop]]
+site = "duisburg_tk"
+spot = "1"
+from = "2021-07-07"
+to = "2021-10-01"
+seen = true
+source = "https://www.thyssenkrupp-steel.com/de/newsroom/pressemitteilungen/modernisierter-hochofen-schwelgern-1-produziert-wieder.html"
+
+[[stop]]
+site = "duisburg_tk"
+spot = "2"
+from = "2026-08-30"
+to = "2026-10-11"   # "about six weeks"
+seen = true
+source = "https://www.finanztrends.de/rohstoff/thyssenkrupp/news/thyssenkrupp-aktie-hochofen-schwelgern-2-sechs-wochen-offline/"
+
+[[stop]]
+site = "duisburg_hkm"
+spot = "site"
+from = "2026-09-20"  # furnace A only; furnace B keeps running, so the works should stay hot
+to = "2026-12-25"
+seen = true
+source = "https://www.ingenieur.de/"
+
+[[stop]]
+site = "bremen"
+spot = "3"
+from = "2020-03-20"
+to = "2020-09-20"
+seen = false
+source = "https://www.argusmedia.com/en/news-and-insights/latest-market-news/2088981-arcelormittal-idles-blast-furnace-3-at-bremen"
+
+[[stop]]
+site = "eisenhuettenstadt"
+spot = "site"
+from = "2022-05-20"
+to = "2022-07-06"
+seen = false
+source = "https://eisenhuettenstadt.arcelormittal.com/"
+
+[[stop]]
+site = "salzgitter"
+spot = "A"
+from = "2023-08-16"
+to = "2023-11-27"    # earliest announced restart; the restart was reported in early January 2024
+seen = false
+source = "https://gmk.center/en/news/salzgitter-started-repairing-blast-furnace-a/"
+
+[[stop]]
+site = "dillingen"
+spot = "4"
+from = "2025-05-22"
+to = "2025-08-29"
+seen = false
+source = "https://gmk.center/en/news/dillinger-has-restarted-blast-furnace-no-4-at-the-rogesa-plant-in-germany-following-repairs/"
+
+# Motorway stretches: box is west, south, east, north; ref is the motorway number.
+[[road]]
+id = "a2_oelde"
+ref = "A 2"
+box = [8.05, 51.78, 8.45, 51.95]
+seen = true
+
+[[road]]
+id = "a1_ladbergen"
+ref = "A 1"
+box = [7.62, 52.02, 7.90, 52.28]
+seen = false
+
+[[road]]
+id = "a3_montabaur"
+ref = "A 3"
+box = [7.62, 50.36, 8.06, 50.52]
+seen = false
+
+[[road]]
+id = "a4_gotha"
+ref = "A 4"
+box = [10.35, 50.86, 10.85, 51.00]
+seen = false
+
+[[road]]
+id = "a7_northeim"
+ref = "A 7"
+box = [9.80, 51.55, 10.15, 51.85]
+seen = false
+
+[[road]]
+id = "a9_dessau"
+ref = "A 9"
+box = [12.10, 51.65, 12.40, 51.95]
+seen = false
