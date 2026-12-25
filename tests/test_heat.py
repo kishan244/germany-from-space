@@ -37,5 +37,11 @@ def test_running_furnaces_are_hot_even_where_the_item_says_the_offset_is_still_i
     assert all(r["clear"] == 1 for r in rows.values())
 
 
+def test_a_furnace_under_repair_is_dark_while_its_neighbour_is_not(monkeypatch):
+    # Schwelgern 1 was being relined from 2021-07-07 to 2021-10-01; furnace 2 kept running.
+    rows = read(monkeypatch, "2021-09-09")
+    assert {spot: (r["clear"], r["hot_pixels"]) for spot, r in rows.items()} == {"1": (1, 0), "2": (1, 3)}
+
+
 def test_a_cloudy_picture_is_not_counted_as_clear(monkeypatch):
     assert [r["clear"] for r in read(monkeypatch, "2021-09-14").values()] == [0, 0]
