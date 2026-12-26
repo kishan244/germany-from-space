@@ -1,5 +1,6 @@
-# Reads the week's new pictures and publishes the weekly table. The table is attached to the run and
-# saved on the branch update/weekly-data; nothing reaches main until someone merges that branch.
+# Reads the week's new pictures, saves the weekly table and builds the page. The table is attached to the
+# run and saved on the branch update/weekly-data; nothing reaches main until someone merges that branch.
+# The page goes online only while the repository variable PUBLISH_SITE is "true".
 name: weekly table
 on:
   schedule:
@@ -46,3 +47,21 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "chore: weekly table"
           git push --force origin update/weekly-data
+      - run: python -m gfs site
+      - if: vars.PUBLISH_SITE == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    needs: table
+    if: vars.PUBLISH_SITE == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
