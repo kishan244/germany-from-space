@@ -126,3 +126,33 @@ def test_every_week_of_the_table_has_one_square_that_tells_its_reading():
 
 def test_a_middle_value_keeps_its_half():
     assert (site.middle(pd.Series([120, 121])), site.middle(pd.Series([207]))) == ("120.5", "207")
+
+
+# The task: a series with nothing to show says so; it does not break the page.
+@pytest.mark.parametrize("name, keep, says", [
+    ("toll_daily", lambda t: t.date >= "2026-12-01", "Official index: not enough data."),  # December is not over
+    ("crude_steel_kt", lambda t: t.month < "0", "Crude steel: not enough data."),
+])
+def test_an_official_series_without_a_single_month_still_builds_and_says_so(tmp_path, name, keep, says):
+    html = filtered(tmp_path, **{name: keep})
+    assert says in html
+    assert not re.search(r"\bnan\b", html)
+
+
+def day_note(*dates):
+    lorry = pd.read_csv(ROOT / "data" / "lorry_pictures.csv")
+    toll = pd.read_csv(ROOT / "data" / "toll_daily.csv", index_col="date").toll_index
+    # every picture stays in, for the base year's middle counts; the toll keeps only these days
+    return site.day_note(lorry, toll[list(dates)])
+
+
+def test_a_correlation_that_does_not_exist_is_named_and_not_printed_as_nan():
+    # the toll index was 109.0 on both days
+    note = day_note("2024-09-20", "2026-08-03")
+    assert "official index: not enough data;" in note and not re.search(r"\bnan\b", note)
+
+
+def test_one_workday_only_does_not_hide_the_result_over_all_days():
+    # 1 May 2024 is a holiday (index 22.4), 20 September 2024 is not (109.0): two points, rising together
+    note = day_note("2024-05-01", "2024-09-20")
+    assert "official index: 1.00;" in note and note.endswith("around them: not enough data.")

@@ -213,11 +213,16 @@ def day_note(lorry, toll):
     """How far single days agree with the official index, with and without holidays."""
     days = report.day_by_day(evaluate.usable_lorry(lorry), toll).dropna()
     working = days[days.toll >= report.HOLIDAY_TOLL]
-    if len(working) < 2:
-        return "Day by day against the official index: not enough data."
-    return (f"Day by day, workday counts follow the official index with a correlation of "
-            f"{report.correlation(days):.2f}, and of only {report.correlation(working):.2f} on days with an index "
-            f"of {report.HOLIDAY_TOLL} or more, which leaves out holidays and the days around them.")
+    # no correlation exists for fewer than two days, or when one side never changes
+    every, work = (f"{report.correlation(d):.2f}" if min(d.value.nunique(), d.toll.nunique()) > 1 else None
+                   for d in (days, working))
+    leaves_out = (f"on days with an index of {report.HOLIDAY_TOLL} or more, which leaves out holidays "
+                  "and the days around them")
+    if every and work:
+        return (f"Day by day, workday counts follow the official index with a correlation of {every}, "
+                f"and of only {work} {leaves_out}.")
+    return (f"Day by day, correlation of workday counts with the official index: {every or 'not enough data'}; "
+            f"{leaves_out}: {work or 'not enough data'}.")
 
 
 def page(data):
@@ -246,14 +251,17 @@ def page(data):
     off = full_months(toll)
     sat, off = 100 * sat / sat[sat.index.str[:4] == base].mean(), 100 * off / off[off.index.str[:4] == base].mean()
     # from the base year's January, whatever cloud or a missing series leaves out
-    road_span = month_span(f"{base}-01", max([off.index.max(), *sat.index]))
+    road_span = month_span(f"{base}-01", max([f"{base}-01", *off.index, *sat.index]))
     sat, off = sat.reindex(road_span), off.reindex(road_span)
     looks = evaluate.usable_heat(heat)
     share = 100 * months(looks.date, looks.hot, MIN_MONTH_LOOKS)
     # one span for the furnace and the steel chart, so they line up while the typed steel figures lag
-    span = month_span(steel.index.min(), max([steel.index.max(), *share.index]))
+    first = min(steel.index if len(steel) else share.index, default=f"{base}-01")
+    span = month_span(first, max([first, *steel.index, *share.index]))
     share, crude = share.reindex(span), steel.crude_kt.reindex(span)
 
+    newest = (f"; the newest month here is {dt.date.fromisoformat(steel.index.max() + '-01'):%B %Y}"
+              if len(steel) else "")
     cards, false_alarms = stop_cards(heat)
     years = dt.date.fromisoformat(weekly.week.iloc[-1]).year
     empty = int((weekly.heat_clear_spot_pictures == 0).sum())
@@ -303,7 +311,7 @@ def page(data):
 {lines([(share, "#c2410c", "Furnace looks")], 0, 100, [0, 50, 100], 140, "Share of clear furnace looks showing heat, by month", "%")}
 <h2>German crude steel, thousand tonnes a month (official)</h2>
 {lines([(crude, "#52606d", "Crude steel")], 1500, 4000, [2000, 3000, 4000], 140, "German crude steel by month")}
-<p class="cap">Typed from the steel association's releases; the newest month here is {dt.date.fromisoformat(steel.index.max() + "-01"):%B %Y}.</p>
+<p class="cap">Typed from the steel association's releases{newest}.</p>
 
 <h2>Hits and misses</h2>
 <p class="sub">Published stoppages that nobody had looked at before the rules were written, and every miss.</p>
