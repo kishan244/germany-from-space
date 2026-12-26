@@ -39,9 +39,13 @@ def weekly_table(heat_pictures, lorry_pictures, toll):
            lo.groupby("week").value.mean().rename("lorry_all"),
            lo.groupby("week").size().rename("lorry_usable_pictures")]
     table = pd.concat(out, axis=1)
-    weeks = pd.date_range(table.index.min(), table.index.max(), freq="7D").strftime("%Y-%m-%d")
+    # to the newest picture, usable or not: cloudy weeks show as empty rows rather than going missing
+    newest = week_of(pd.concat([heat_pictures.date, lorry_pictures.date])).max()
+    weeks = pd.date_range(table.index.min(), newest, freq="7D").strftime("%Y-%m-%d")
     table = table.reindex(weeks).rename_axis("week")
-    table["toll_index"] = t.groupby("week").toll_index.mean().reindex(table.index)
+    # whole weeks only: a week cut short before its weekend would look like a jump in traffic
+    days = t.groupby("week").toll_index.agg(["mean", "size"])
+    table["toll_index"] = days["mean"][days["size"] == 7].reindex(table.index)
     counts = ["heat_clear_spot_pictures", "lorry_usable_pictures"]
     table[counts] = table[counts].fillna(0).astype(int)
     return table.round(3)

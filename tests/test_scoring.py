@@ -41,13 +41,14 @@ def test_chance_is_the_share_of_other_periods_that_also_have_an_alarm():
 
 def test_a_week_without_a_usable_picture_is_empty_never_zero():
     heat_rows = pd.DataFrame(
-        [("2021-09-09", 1, 0), ("2021-09-14", 0, 6), ("2021-10-09", 1, 8)], columns=["date", "clear", "hot_pixels"]
+        [("2021-09-09", 1, 0), ("2021-09-14", 0, 6), ("2021-10-09", 1, 8), ("2023-05-17", 0, 9)], columns=["date", "clear", "hot_pixels"]
     ).assign(id="duisburg_tk", spot="1")
     lorry_rows = pd.DataFrame(
         [("2023-02-08", 1, 255), ("2023-02-26", 0, None), ("2023-04-04", 1, 314), ("2023-04-19", 1, 285)],
         columns=["date", "usable", "finds"]).assign(id="a2_oelde")
     toll = pd.Series({"2023-02-06": 123.3, "2023-02-07": 142.0, "2023-02-08": 143.0, "2023-02-09": 136.5,
-                      "2023-02-10": 113.0, "2023-02-11": 43.8, "2023-02-12": 9.9}, name="toll_index")
+                      "2023-02-10": 113.0, "2023-02-11": 43.8, "2023-02-12": 9.9,
+                      "2023-02-13": 124.1}, name="toll_index")
 
     table = evaluate.weekly_table(heat_rows, lorry_rows, toll)
 
@@ -57,6 +58,9 @@ def test_a_week_without_a_usable_picture_is_empty_never_zero():
     assert table.lorry_a2_oelde["2023-02-06"] == 0.895  # 255 over the middle workday value, 285
     assert pd.isna(table.lorry_a2_oelde["2023-02-20"])
     assert table.toll_index["2023-02-06"] == 101.643
+    assert pd.isna(table.toll_index["2023-02-13"])  # one day is not a week's index
+    assert table.index[-1] == "2023-05-15"  # the newest picture's week, though cloud hid it
+    assert pd.isna(table.heat_duisburg_tk["2023-05-15"])
 
 
 def test_the_satellite_guess_never_uses_the_month_it_guesses_or_later_ones():
