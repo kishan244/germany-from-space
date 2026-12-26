@@ -130,7 +130,7 @@ def test_a_middle_value_keeps_its_half():
 
 # The task: a series with nothing to show says so; it does not break the page.
 @pytest.mark.parametrize("name, keep, says", [
-    ("toll_daily", lambda t: t.date >= "2026-12-01", "Official index: not enough data."),  # December is not over
+    ("toll_daily", lambda t: t.date.between("2026-12-01", "2026-12-18"), "Official index: not enough data."),  # December is not over
     ("crude_steel_kt", lambda t: t.month < "0", "Crude steel: not enough data."),
 ])
 def test_an_official_series_without_a_single_month_still_builds_and_says_so(tmp_path, name, keep, says):
