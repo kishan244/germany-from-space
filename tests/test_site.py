@@ -14,6 +14,7 @@ from gfs import site
 from gfs.rules import RULES
 
 FIXTURES = Path(__file__).parent / "fixtures"
+JUNE = ("2025-06-12", 262)
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +27,7 @@ def test_this_week_is_the_newest_week_with_three_road_pictures_and_names_the_clo
     head, gap = site.this_week(pd.read_csv(FIXTURES / "weekly_2026-11.csv"))
     # week of 23 November: lorry value 0.824 from A1, A2 and A9; heat 0.818 of 11 looks.
     # The week of 30 November has one road picture only; from 7 December nothing was clear.
-    assert head == {"week": "2026-11-23", "end": "2026-11-29", "lorries": 82, "looks": 11, "hot": 9, "roads": 3}
+    assert head == {"week": "2026-11-23", "lorries": 82, "looks": 11, "hot": 9, "roads": 3}
     assert gap == "2026-12-07"
 
 
@@ -36,9 +37,9 @@ def test_a_table_without_a_week_of_three_road_pictures_gives_no_number():
 
 
 def test_a_month_with_too_few_pictures_is_a_gap_and_not_a_zero():
-    # A 2 pictures: three in one month, one in the next.
-    got = site.months(["2025-05-11", "2025-05-13", "2025-05-18", "2025-06-01"], [20, 267, 100, 50], least=3)
-    assert got.to_dict() == {"2025-05": 129.0}
+    # A 2 finds from data/lorry_pictures.csv: two pictures in May 2025 and one of June.
+    got = site.months(["2025-05-11", "2025-05-13", JUNE[0]], [20, 267, JUNE[1]], least=2)
+    assert got.to_dict() == {"2025-05": 143.5}
 
 
 # The shares the first scoring measured for the three published stoppages the alarm overlapped.
@@ -52,6 +53,14 @@ def test_the_page_names_no_firm(built):
     # the first word of each works' name in rules.toml is the firm, except where it is the town itself
     firms = {s["name"].split()[0] for s in RULES["steel"]} - {"Salzgitter"} | {"Salzgitter Flachstahl"}
     assert [f for f in firms if f.lower() in html.lower()] == []
+
+
+def test_the_page_shows_the_weak_results_and_the_miss(built):
+    # reports/scores.md: the alarm never fired for Duisburg-Huckingen, and Bremen's hit is chance level.
+    _, html = built
+    for result in ("Missed", "Proves nothing", "Not seen"):
+        assert f"<b>{result}</b>" in html
+    assert "times with no published stoppage" in html
 
 
 def test_the_page_credits_copernicus_and_loads_only_its_own_files(built):

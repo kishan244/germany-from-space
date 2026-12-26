@@ -10,7 +10,7 @@ small,.cap{font-size:13px;color:#4c5a55}
 .ax{font-size:11px;fill:currentColor;opacity:.75}
 .slim{display:none}
 .sheet{background:#fff;padding:20px;border-radius:4px}
-.c0{fill:#e3e6e4}.c1{fill:#1f3a5f}.c2{fill:#e9a13b}.c3{fill:#c2410c}
+.c0{fill:#e3e6e4;background:#e3e6e4}.c1{fill:#1f3a5f;background:#1f3a5f}.c2{fill:#e9a13b;background:#e9a13b}.c3{fill:#c2410c;background:#c2410c}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin-top:14px}
 .legend i{display:inline-block;width:11px;height:14px;vertical-align:-3px;margin-right:6px;border-radius:1.5px}
 .now{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:#c7cdca;margin:28px 0}
@@ -34,7 +34,7 @@ small,.cap{font-size:13px;color:#4c5a55}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 td,th{text-align:left;padding:7px 8px 7px 0;border-bottom:1px solid #d5dad7;font-weight:400}
 .n{text-align:right}
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#c7cdca;border-block:1px solid #c7cdca}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:#c7cdca;border-block:1px solid #c7cdca}
 .card{background:#eef0ee;padding:14px 12px 14px 0}
 .card+.card{padding-left:12px}
 .card b{font-size:18px}

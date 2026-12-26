@@ -2,7 +2,7 @@
 
 ![The A 2 motorway near Oelde on a Tuesday, with moving vehicles as coloured dots, and on a Sunday, nearly empty](docs/sunday.png)
 
-**Finding:** free Sentinel-2 pictures see the Sunday driving ban. On all six motorway stretches watched,
+**Finding** (pictures up to December 2026): free Sentinel-2 pictures see the Sunday driving ban. On all six motorway stretches watched,
 a middle Sunday shows 6% to 18% of the lorries of a middle workday. The picture is the A 2 near Oelde on
 Tuesday 13 May and Sunday 11 May 2025.
 
@@ -37,8 +37,8 @@ branch `update/weekly-data`.
   with no published stoppage.
 - **Cloud.** A third or more of the road pictures are lost to it, and whole weeks in winter can have none.
   A week whose only clear picture is from a weekend looks low.
-- Day by day, workday lorry counts follow the toll index with a correlation of 0.76, but only 0.49 once
-  holidays and the days around them are left out.
+- Day by day, workday lorry counts follow the toll index with a correlation of 0.76, but only 0.49 on days
+  with an index of 100 or more, which leaves out holidays and the days around them.
 - Crude steel figures are typed from the steel association's releases; the weekly run does not update them.
 - A find is a coloured trail the model calls a vehicle: a share of the moving lorries, not all of them.
 

@@ -44,8 +44,7 @@ def this_week(weekly):
         return None, gap
     w = enough.iloc[-1]
     looks = int(w.heat_clear_spot_pictures)
-    return {"week": w.week, "end": str(dt.date.fromisoformat(w.week) + dt.timedelta(6)),
-            "lorries": round(w.lorry_all * 100), "looks": looks,
+    return {"week": w.week, "lorries": round(w.lorry_all * 100), "looks": looks,
             "hot": round(w.heat_all * looks) if looks else 0,
             "roads": int(sum(pd.notna(w[f"lorry_{road}"]) for road in ROADS))}, gap
 
@@ -123,59 +122,65 @@ def verdict(share):
 
 
 def stop_cards(pictures):
-    """One card per stoppage nobody had looked at before the rules, and the false alarms of all spots."""
-    k = RULES["heat"]["dark_in_a_row"]
-    scores = evaluate.heat_scores(pictures, RULES["stop"], k)
+    """One card for each stoppage nobody had looked at before the rules, and one for every miss.
+
+    Also returns the false alarms of all spots together.
+    """
+    scores = evaluate.heat_scores(pictures, RULES["stop"], RULES["heat"]["dark_in_a_row"])
     cards = []
-    for stop in sorted((s for s in RULES["stop"] if not s["seen"]), key=lambda s: s["from"], reverse=True):
+    for stop in sorted(RULES["stop"], key=lambda s: s["from"], reverse=True):
         score = next(r for r in scores if (r["id"], r["spot"]) == (stop["site"], stop["spot"]))
-        span = (stop["from"], stop["to"], False)
+        span = (stop["from"], stop["to"], stop["seen"])
+        missed = span in score["miss"]
+        if stop["seen"] and not missed:
+            continue
         if span in score["hit"]:
-            p = pictures[(pictures.id == stop["site"]) & (pictures.spot == stop["spot"])
-                         & (pictures.clear == 1)].sort_values("date")
-            days = (dt.date.fromisoformat(stop["to"]) - dt.date.fromisoformat(stop["from"])).days
-            theirs = [(s["from"], s["to"]) for s in RULES["stop"]
-                      if (s["site"], s["spot"]) == (stop["site"], stop["spot"])]
-            share = report.chance(list(zip(p.date, p.hot_pixels)), theirs, days, k)
+            share = report.stop_chance(pictures, stop["site"], stop["spot"], stop["from"], stop["to"])
             result = verdict(share)
             why = ("No other period to compare with." if share is None else
                    f"{share * 100:.0f} in 100 other periods this long also raise the alarm.")
-        elif span in score["miss"]:
+        elif missed:
             result, why = "Missed", "Clear pictures, but no alarm."
+            if stop["spot"] == "site":
+                why += " The works is watched as one square, so a second furnace keeps it hot."
+            if stop["seen"]:
+                why += " Looked at before the rules were written."
         else:
             result, why = "Not seen", "Too few clear pictures."
         furnace = "" if stop["spot"] == "site" else f", furnace {stop['spot']}"
         start, end = dt.date.fromisoformat(stop["from"]), dt.date.fromisoformat(stop["to"])
         cards.append(f'<div class="card"><b>{result}</b><p>{PLACES[stop["site"]]}{furnace}<br>'
-                     f'<span>{start:%B} to {end:%B %Y}</span></p><small>{why}</small></div>')
+                     f'<span>{start:%B %Y} to {end:%B %Y}</span></p><small>{why}</small></div>')
     return "".join(cards), sum(len(r["false_alarm"]) for r in scores)
 
 
 def sunday_rows(lorry):
-    p = lorry[lorry.usable == 1]
-    weekday = pd.to_datetime(p.date).dt.day_of_week
+    usable = lorry[lorry.usable == 1]
     rows = []
     for road, name in ROADS.items():
-        work = p[(p.id == road) & (weekday < 5)].finds.median()
-        sunday = p[(p.id == road) & (weekday == 6)].finds.median()
-        rows.append(f'<tr><th>{name}</th><td class="n">{work:.0f}</td><td class="n">{sunday:.0f}</td></tr>')
+        work, sunday = report.sunday_medians(usable, road)
+        rows.append(f'<tr><th>{name}</th><td class="n">{work.finds.median():.0f}</td>'
+                    f'<td class="n">{sunday.finds.median():.0f}</td></tr>')
     return "".join(rows)
 
 
 def forecast(heat, lorry, toll, steel):
-    """The plain sentence on whether either satellite series beats "same as last month"."""
-    last_full = str(pd.Period(toll.index.max(), "M") - 1)
-    usable_h, usable_l = evaluate.usable_heat(heat), evaluate.usable_lorry(lorry)
-    _, toll_simple, toll_sat = evaluate.errors(evaluate.nowcast(
-        evaluate.monthly(toll.index.to_series(), toll)[:last_full],
-        evaluate.monthly(usable_l.date, usable_l.value)))
-    _, steel_simple, steel_sat = evaluate.errors(evaluate.nowcast(
-        steel.crude_kt, evaluate.monthly(usable_h.date, usable_h.hot)))
-    # under 5% better is inside what one changed rule moves these errors by
-    better = toll_sat < 0.95 * toll_simple or steel_sat < 0.95 * steel_simple
-    opening = "As a forecast:" if better else "As a forecast it is no real improvement on “same as last month”:"
-    return (f"{opening} on the truck toll index the satellite guess is off by {toll_sat:.2f} points and the simple "
-            f"one by {toll_simple:.2f}; on crude steel by {steel_sat:.0f} thousand tonnes against {steel_simple:.0f}.")
+    """Both satellite guesses beside "same as last month", weak or not."""
+    guesses = report.monthly_guesses(heat, lorry, toll, steel)
+    _, toll_simple, toll_sat = evaluate.errors(guesses["truck toll index"][1])
+    _, steel_simple, steel_sat = evaluate.errors(guesses["crude steel, all"][1])
+    return (f"As a forecast, against “same as last month”: on the truck toll index the satellite guess is off by "
+            f"{toll_sat:.2f} points and the simple one by {toll_simple:.2f}; on crude steel by {steel_sat:.0f} "
+            f"thousand tonnes against {steel_simple:.0f}.")
+
+
+def day_note(lorry, toll):
+    """How far single days agree with the official index, with and without holidays."""
+    days = report.day_by_day(evaluate.usable_lorry(lorry), toll)
+    return (f"Day by day, workday counts follow the official index with a correlation of "
+            f"{report.correlation(days):.2f}, and of only "
+            f"{report.correlation(days[days.toll >= report.HOLIDAY_TOLL]):.2f} on days with an index of "
+            f"{report.HOLIDAY_TOLL} or more, which leaves out holidays and the days around them.")
 
 
 def page(data):
@@ -190,7 +195,7 @@ def page(data):
     if head:
         furnaces = (f'<b>{head["hot"]}/{head["looks"]}</b><p>clear furnace looks hot, same week</p>'
                     if head["looks"] else "<b>—</b><p>no clear furnace look that week</p>")
-        numbers = (f'<div><b>{head["lorries"]}</b><p>lorries per 100 on a 2023 workday, week of '
+        numbers = (f'<div><b>{head["lorries"]}</b><p>lorries per 100 on a {RULES["lorry"]["base_year"]} workday, week of '
                    f'{day(head["week"])}, from {head["roads"]} of {len(ROADS)} motorway stretches</p></div>'
                    f"<div>{furnaces}</div>")
     else:
@@ -205,10 +210,13 @@ def page(data):
     off = off[off.index >= sat.index.min()]  # the official series starts years before the satellite one
     base = str(RULES["lorry"]["base_year"])
     sat, off = 100 * sat / sat[sat.index.str[:4] == base].mean(), 100 * off / off[off.index.str[:4] == base].mean()
+    # from January, so the first year gets its label even when a cloudy month is missing
+    sat = sat.reindex(pd.period_range(f"{base}-01", sat.index.max(), freq="M").astype(str))
     looks = evaluate.usable_heat(heat)
     share = 100 * months(looks.date, looks.hot, MIN_MONTH_LOOKS)
-    # the same months as the steel chart under it, so the two line up
-    share = share.reindex(pd.period_range(steel.index.min(), steel.index.max(), freq="M").astype(str))
+    # one span for the furnace and the steel chart, so they line up while the typed steel figures lag
+    span = pd.period_range(steel.index.min(), max(steel.index.max(), share.index.max()), freq="M").astype(str)
+    share, crude = share.reindex(span), steel.crude_kt.reindex(span)
 
     cards, false_alarms = stop_cards(heat)
     years = dt.date.fromisoformat(weekly.week.iloc[-1]).year
@@ -225,7 +233,7 @@ def page(data):
 <h1>German industry, one week at a time, when the clouds allow it.</h1>
 <p class="sub">Each square is a week. Colour shows how often blast furnaces gave off heat in clear satellite pictures. {empty} of {len(weekly)} weeks had no clear look at all.</p>
 <div class="sheet">{both(lambda slim: week_grid(weekly, slim))}
-<div class="legend"><span><i style="background:#c2410c"></i>most looks hot</span><span><i style="background:#e9a13b"></i>some hot</span><span><i style="background:#1f3a5f"></i>mostly dark</span><span><i style="background:#e3e6e4"></i>no clear picture</span></div></div>
+<div class="legend"><span><i class="c3"></i>most looks hot</span><span><i class="c2"></i>some hot</span><span><i class="c1"></i>mostly dark</span><span><i class="c0"></i>no clear picture</span></div></div>
 <div class="now">{numbers}</div>
 
 <div class="split">
@@ -252,15 +260,17 @@ def page(data):
 </div>
 
 <h2>Lorries: satellite against the official toll index</h2>
-<p class="cap"><b style="color:#c2410c">Orange: satellite.</b> Grey: official. 2023 = 100. Months with fewer than {MIN_MONTH_ROADS} road pictures are left out. The satellite line jumps far more.</p>
+<p class="cap"><b style="color:#c2410c">Orange: satellite.</b> Grey: official. {base} = 100. Months with fewer than {MIN_MONTH_ROADS} road pictures are left out.</p>
 {lines([(off, "#52606d"), (sat, "#c2410c")], 0, 200, [0, 50, 100, 150, 200], 240, "Monthly lorry traffic, satellite against official")}
+<p class="cap">{day_note(lorry, toll)} A week whose only clear picture is from a weekend looks low.</p>
 <h2>Furnace looks showing heat</h2>
 {lines([(share, "#c2410c")], 0, 100, [0, 50, 100], 140, "Share of clear furnace looks showing heat, by month", "%")}
 <h2>German crude steel, thousand tonnes a month (official)</h2>
-{lines([(steel.crude_kt, "#52606d")], 1500, 4000, [2000, 3000, 4000], 140, "German crude steel by month")}
+{lines([(crude, "#52606d")], 1500, 4000, [2000, 3000, 4000], 140, "German crude steel by month")}
+<p class="cap">Typed from the steel association's releases; the newest month here is {dt.date.fromisoformat(steel.index.max() + "-01"):%B %Y}.</p>
 
 <h2>Hits and misses</h2>
-<p class="sub">Published stoppages that nobody had looked at before the rules were written.</p>
+<p class="sub">Published stoppages that nobody had looked at before the rules were written, and every miss.</p>
 <div class="cards">{cards}</div>
 <p class="also">The alarm also fired {false_alarms} times with no published stoppage. {forecast(heat, lorry, toll, steel)}</p>
 <footer>{CREDIT.format(year=years)}</footer>
@@ -318,7 +328,6 @@ def pictures():
             centre = (round((around[0] + cols[k] * 10) / 10) * 10, round((around[3] - rows[k] * 10) / 10) * 10)
         save(name, [scenes.reflectance(item, band, square(*centre), crs, 10) / 10000 * 4
                     for band in ("red", "green", "blue")])
-    # the README's one picture: the workday beside the Sunday
     pair = Image.new("RGB", (970, 480), "white")
     for i, name in enumerate(("work", "sunday")):
         pair.paste(Image.open(WEB / "img" / f"{name}.png").resize((480, 480), Image.NEAREST), (i * 490, 0))

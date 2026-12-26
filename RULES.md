@@ -57,6 +57,10 @@ No rule above was changed. These were added once the first results were in, and 
 - The lorry correlation again without holiday-like workdays (toll index under 100).
 - Heat alarm lengths other than 3.
 - The monthly lorry comparison again with workday pictures only, because Saturdays and Sundays have less traffic.
+- How the page words and draws the results (the numbers are in `gfs/site.py`): a hit counts as "Found" when
+  under 10% of other periods also raise the alarm, "Found, weakly" under 50% and "Proves nothing" from there;
+  the headline week needs 3 road pictures; a chart month needs 5 road pictures or 10 clear furnace looks; a
+  week's square is red from 75% hot looks and yellow from 40%. The scores above do not use any of these.
 
 A first scoring left Sundays out of the combined lorry value, against the weekly rule above. Its result was
 7.21 points against 7.09 for the simple guess (simple closer). The code now follows the rule.
