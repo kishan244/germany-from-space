@@ -8,6 +8,8 @@ small,.cap{font-size:13px;color:#4c5a55}
 .cap{margin-top:6px}
 .sub{margin:10px 0 24px;color:#4c5a55;max-width:40em}
 .ax{font-size:11px;fill:currentColor;opacity:.75}
+/* the phone drawings are scaled down, so 11px would render under 10px */
+.slim .ax{font-size:12px}
 .slim{display:none}
 .sheet{background:#fff;padding:20px;border-radius:4px}
 .c0{fill:#e3e6e4;background:#e3e6e4}.c1{fill:#1f3a5f;background:#1f3a5f}.c2{fill:#e9a13b;background:#e9a13b}.c3{fill:#c2410c;background:#c2410c}
