@@ -35,10 +35,12 @@ def this_week(weekly):
 
     `weekly` is data/weekly.csv. Either part is None when there is no such week.
     """
-    enough = weekly[weekly.lorry_usable_pictures >= MIN_ROAD_PICTURES]
+    enough = weekly[(weekly.lorry_usable_pictures >= MIN_ROAD_PICTURES) & weekly.lorry_all.notna()]
     read = weekly[(weekly.lorry_usable_pictures > 0) | (weekly.heat_clear_spot_pictures > 0)]
     gap = None
-    if len(read) and read.week.iloc[-1] < weekly.week.iloc[-1]:
+    if read.empty:
+        gap = weekly.week.iloc[0]
+    elif read.week.iloc[-1] < weekly.week.iloc[-1]:
         gap = str(dt.date.fromisoformat(read.week.iloc[-1]) + dt.timedelta(7))
     if enough.empty:
         return None, gap
@@ -55,10 +57,33 @@ def months(dates, values, least=1):
     return g.mean()[g.size() >= least]
 
 
+def month_span(first, last):
+    return pd.period_range(first, last, freq="M").astype(str)
+
+
+def full_months(daily):
+    """Monthly means of a daily series; a month that is not over yet, or has holes, is left out."""
+    month = pd.to_datetime(daily.index).to_period("M")
+    g = daily.groupby(month)
+    mean = g.mean()[g.size() == g.size().index.days_in_month]
+    mean.index = mean.index.astype(str)
+    return mean
+
+
 def chart(series, lo, hi, ticks, width, height, label, unit=""):
-    """A line chart over months. `series` is [(monthly values indexed "YYYY-MM", colour)]."""
-    index = pd.period_range(min(s.index.min() for s, _ in series),
-                            max(s.index.max() for s, _ in series), freq="M").astype(str)
+    """A line chart over months. `series` is [(values, colour, name)], all indexed by the same "YYYY-MM".
+
+    The axis grows past `lo` and `hi` in steps of the ticks, so a reading is never drawn somewhere else.
+    """
+    index = series[0][0].index
+    step, ticks = ticks[1] - ticks[0], list(ticks)
+    for values, _, _ in series:
+        while values.max() > hi:
+            hi += step
+            ticks.append(hi)
+        while values.min() < lo:
+            lo -= step
+            ticks.insert(0, lo)
     left, right, top, bottom = 42, 8, 8, 22
     x = lambda i: left + i * (width - left - right) / max(len(index) - 1, 1)
     y = lambda v: top + (hi - v) * (height - top - bottom) / (hi - lo)
@@ -68,13 +93,12 @@ def chart(series, lo, hi, ticks, width, height, label, unit=""):
                    f'<text x="{left - 6}" y="{y(t) + 4:.1f}" text-anchor="end" class="ax">{t:,}{unit}</text>')
     out += [f'<text x="{x(i):.1f}" y="{height - 5}" class="ax">{m[:4]}</text>'
             for i, m in enumerate(index) if m.endswith("-01")]
-    for values, colour in series:
+    for values, colour, _ in series:
         path, pen = "", "M"
-        for i, value in enumerate(values.reindex(index)):
-            if pd.isna(value):
+        for i, v in enumerate(values):
+            if pd.isna(v):
                 pen = "M"
                 continue
-            v = min(max(value, lo), hi)
             path += f"{pen}{x(i):.1f} {y(v):.1f}"
             pen = "L"
             out.append(f'<circle cx="{x(i):.1f}" cy="{y(v):.1f}" r="2" fill="{colour}"/>')
@@ -88,7 +112,9 @@ def both(draw):
 
 
 def lines(series, lo, hi, ticks, height, label, unit=""):
-    return both(lambda slim: chart(series, lo, hi, ticks, 360 if slim else 720, height, label, unit))
+    drawn = both(lambda slim: chart(series, lo, hi, ticks, 360 if slim else 720, height, label, unit))
+    return drawn + "".join(f'<p class="cap">{name}: not enough data.</p>'
+                           for values, _, name in series if values.isna().all())
 
 
 def week_grid(weekly, slim):
@@ -129,7 +155,8 @@ def stop_cards(pictures):
     scores = evaluate.heat_scores(pictures, RULES["stop"], RULES["heat"]["dark_in_a_row"])
     cards = []
     for stop in sorted(RULES["stop"], key=lambda s: s["from"], reverse=True):
-        score = next(r for r in scores if (r["id"], r["spot"]) == (stop["site"], stop["spot"]))
+        score = next((r for r in scores if (r["id"], r["spot"]) == (stop["site"], stop["spot"])),
+                     {"hit": [], "miss": []})  # a spot without a single picture is "Not seen"
         span = (stop["from"], stop["to"], stop["seen"])
         missed = span in score["miss"]
         if stop["seen"] and not missed:
@@ -154,33 +181,43 @@ def stop_cards(pictures):
     return "".join(cards), sum(len(r["false_alarm"]) for r in scores)
 
 
+def middle(finds):
+    """A median of whole counts is whole or a half."""
+    return "not enough data" if finds.empty else f"{finds.median():g}"
+
+
 def sunday_rows(lorry):
     usable = lorry[lorry.usable == 1]
     rows = []
     for road, name in ROADS.items():
         work, sunday = report.sunday_medians(usable, road)
-        rows.append(f'<tr><th>{name}</th><td class="n">{work.finds.median():.0f}</td>'
-                    f'<td class="n">{sunday.finds.median():.0f}</td></tr>')
+        rows.append(f'<tr><th>{name}</th><td class="n">{middle(work.finds)}</td>'
+                    f'<td class="n">{middle(sunday.finds)}</td></tr>')
     return "".join(rows)
 
 
 def forecast(heat, lorry, toll, steel):
     """Both satellite guesses beside "same as last month", weak or not."""
     guesses = report.monthly_guesses(heat, lorry, toll, steel)
-    _, toll_simple, toll_sat = evaluate.errors(guesses["truck toll index"][1])
-    _, steel_simple, steel_sat = evaluate.errors(guesses["crude steel, all"][1])
-    return (f"As a forecast, against “same as last month”: on the truck toll index the satellite guess is off by "
-            f"{toll_sat:.2f} points and the simple one by {toll_simple:.2f}; on crude steel by {steel_sat:.0f} "
-            f"thousand tonnes against {steel_simple:.0f}.")
+    parts = []
+    for name, text in (("truck toll index", "on the truck toll index the satellite guess is off by {sat:.2f} "
+                                            "points and the simple one by {simple:.2f}"),
+                       ("crude steel, all", "on crude steel by {sat:.0f} thousand tonnes against {simple:.0f}")):
+        months_compared, simple, sat = evaluate.errors(guesses[name][1])
+        parts.append(text.format(sat=sat, simple=simple) if months_compared
+                     else f"not enough data for {name}")
+    return f"As a forecast, against “same as last month”: {'; '.join(parts)}."
 
 
 def day_note(lorry, toll):
     """How far single days agree with the official index, with and without holidays."""
-    days = report.day_by_day(evaluate.usable_lorry(lorry), toll)
+    days = report.day_by_day(evaluate.usable_lorry(lorry), toll).dropna()
+    working = days[days.toll >= report.HOLIDAY_TOLL]
+    if len(working) < 2:
+        return "Day by day against the official index: not enough data."
     return (f"Day by day, workday counts follow the official index with a correlation of "
-            f"{report.correlation(days):.2f}, and of only "
-            f"{report.correlation(days[days.toll >= report.HOLIDAY_TOLL]):.2f} on days with an index of "
-            f"{report.HOLIDAY_TOLL} or more, which leaves out holidays and the days around them.")
+            f"{report.correlation(days):.2f}, and of only {report.correlation(working):.2f} on days with an index "
+            f"of {report.HOLIDAY_TOLL} or more, which leaves out holidays and the days around them.")
 
 
 def page(data):
@@ -203,19 +240,18 @@ def page(data):
     numbers += (f"<div><b>—</b><p>since {day(gap)}: no clear picture</p></div>" if gap else
                 f'<div><b>{day(weekly.week.iloc[-1])[:-5]}</b><p>newest week with a clear picture</p></div>')
 
+    base = str(RULES["lorry"]["base_year"])
     sat = evaluate.usable_lorry(lorry)
     sat = months(sat.date, sat.value, MIN_MONTH_ROADS)
-    off = weekly.dropna(subset=["toll_index"])
-    off = months(off.week, off.toll_index)
-    off = off[off.index >= sat.index.min()]  # the official series starts years before the satellite one
-    base = str(RULES["lorry"]["base_year"])
+    off = full_months(toll)
     sat, off = 100 * sat / sat[sat.index.str[:4] == base].mean(), 100 * off / off[off.index.str[:4] == base].mean()
-    # from January, so the first year gets its label even when a cloudy month is missing
-    sat = sat.reindex(pd.period_range(f"{base}-01", sat.index.max(), freq="M").astype(str))
+    # from the base year's January, whatever cloud or a missing series leaves out
+    road_span = month_span(f"{base}-01", max([off.index.max(), *sat.index]))
+    sat, off = sat.reindex(road_span), off.reindex(road_span)
     looks = evaluate.usable_heat(heat)
     share = 100 * months(looks.date, looks.hot, MIN_MONTH_LOOKS)
     # one span for the furnace and the steel chart, so they line up while the typed steel figures lag
-    span = pd.period_range(steel.index.min(), max(steel.index.max(), share.index.max()), freq="M").astype(str)
+    span = month_span(steel.index.min(), max([steel.index.max(), *share.index]))
     share, crude = share.reindex(span), steel.crude_kt.reindex(span)
 
     cards, false_alarms = stop_cards(heat)
@@ -241,7 +277,7 @@ def page(data):
 <div class="cmp" style="--p:65%">
 <img src="img/after.png" width="120" height="120" alt="Infrared picture of Dillingen on {day(SHOTS["after"])}: the upper furnace glows, the lower one is dark">
 <img class="top" src="img/before.png" width="120" height="120" alt="Infrared picture of Dillingen on {day(SHOTS["before"])}: the lower furnace glows">
-<i></i><span class="l">{day(SHOTS["before"])}</span><span class="r">{day(SHOTS["after"])}</span>
+<div class="top"><span class="l">{day(SHOTS["before"])}</span></div><div class="rest"><span class="r">{day(SHOTS["after"])}</span></div><i></i>
 <input type="range" min="0" max="100" value="65" aria-label="Slide between the two days" oninput="this.parentNode.style.setProperty('--p',this.value+'%')">
 </div>
 <figcaption class="cap">Dillingen in infrared. Slide between the two days.</figcaption>
@@ -261,12 +297,12 @@ def page(data):
 
 <h2>Lorries: satellite against the official toll index</h2>
 <p class="cap"><b style="color:#c2410c">Orange: satellite.</b> Grey: official. {base} = 100. Months with fewer than {MIN_MONTH_ROADS} road pictures are left out.</p>
-{lines([(off, "#52606d"), (sat, "#c2410c")], 0, 200, [0, 50, 100, 150, 200], 240, "Monthly lorry traffic, satellite against official")}
+{lines([(off, "#52606d", "Official index"), (sat, "#c2410c", "Satellite")], 0, 200, [0, 50, 100, 150, 200], 240, "Monthly lorry traffic, satellite against official")}
 <p class="cap">{day_note(lorry, toll)} A week whose only clear picture is from a weekend looks low.</p>
 <h2>Furnace looks showing heat</h2>
-{lines([(share, "#c2410c")], 0, 100, [0, 50, 100], 140, "Share of clear furnace looks showing heat, by month", "%")}
+{lines([(share, "#c2410c", "Furnace looks")], 0, 100, [0, 50, 100], 140, "Share of clear furnace looks showing heat, by month", "%")}
 <h2>German crude steel, thousand tonnes a month (official)</h2>
-{lines([(crude, "#52606d")], 1500, 4000, [2000, 3000, 4000], 140, "German crude steel by month")}
+{lines([(crude, "#52606d", "Crude steel")], 1500, 4000, [2000, 3000, 4000], 140, "German crude steel by month")}
 <p class="cap">Typed from the steel association's releases; the newest month here is {dt.date.fromisoformat(steel.index.max() + "-01"):%B %Y}.</p>
 
 <h2>Hits and misses</h2>

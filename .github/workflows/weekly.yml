@@ -1,6 +1,7 @@
 # Reads the week's new pictures, saves the weekly table and builds the page. The table is attached to the
 # run and saved on the branch update/weekly-data; nothing reaches main until someone merges that branch.
-# The page goes online only while the repository variable PUBLISH_SITE is "true".
+# A run puts the page online only while the repository variable PUBLISH_SITE is "true". Turning it off stops
+# new deployments; a page already online stays until it is unpublished in the repository settings.
 name: weekly table
 on:
   schedule:

@@ -5,13 +5,14 @@ other server for anything.
 Fixtures are real: the rows of data/weekly.csv for November and December 2026.
 """
 import re
+import shutil
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from gfs import site
-from gfs.rules import RULES
+from gfs.rules import ROOT, RULES
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JUNE = ("2025-06-12", 262)
@@ -66,7 +67,62 @@ def test_the_page_shows_the_weak_results_and_the_miss(built):
 def test_the_page_credits_copernicus_and_loads_only_its_own_files(built):
     out, html = built
     assert "Contains modified Copernicus Sentinel data" in html
-    loaded = re.findall(r'(?:src|href)="([^"]+)"|url\(([^)]+)\)|@import\s+(\S+)', html)
-    names = sorted("".join(m) for m in loaded)
-    assert names == ["img/after.png", "img/before.png", "img/sunday.png", "img/work.png"]
+    loaded = ["".join(m) for m in re.findall(r'(?:src|href)="([^"]+)"|url\(([^)]+)\)|@import\s+(\S+)', html)]
+    assert loaded
+    for name in loaded:
+        assert (out / name).resolve().is_relative_to(out.resolve()) and (out / name).is_file(), name
     assert sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) < 500_000
+
+
+def filtered(tmp_path, **keep):
+    """The page built from the repository's data with some real rows taken out, by file name."""
+    data = shutil.copytree(ROOT / "data", tmp_path / "data")
+    for name, rows in keep.items():
+        table = pd.read_csv(data / f"{name}.csv", dtype={"spot": str})
+        table[rows(table)].to_csv(data / f"{name}.csv", index=False)
+    return site.page(data)
+
+
+# RULES.md: the official line is the monthly mean of the daily toll index; a month not over yet is no month.
+def test_the_official_line_uses_calendar_months_that_are_over():
+    toll = pd.read_csv(ROOT / "data" / "toll_daily.csv", index_col="date").toll_index
+    got = site.full_months(toll["2026-11-01":"2026-12-18"])
+    assert got.round(2).to_dict() == {"2026-11": 101.44}
+
+
+def test_a_reading_above_the_axis_moves_the_axis_not_the_reading():
+    # crude steel in February and March 2021, on an axis that stops between them
+    values = pd.Series([3111.0, 3790.0], index=["2021-02", "2021-03"])
+    svg = site.chart([(values, "#000", "Crude steel")], 1500, 3500, [2500, 3500], 720, 140, "steel")
+    assert ">4,500<" in svg
+
+
+def test_a_road_without_data_says_so_and_prints_no_nan(tmp_path):
+    html = filtered(tmp_path, lorry_pictures=lambda t: t.id != "a9_dessau")
+    assert '<th>A 9 near Dessau</th><td class="n">not enough data</td>' in html
+    assert not re.search(r"\bnan\b", html)
+
+
+def test_no_lorry_pictures_at_all_still_builds_and_says_so(tmp_path):
+    html = filtered(tmp_path, lorry_pictures=lambda t: t.usable < 0)
+    assert "Satellite: not enough data." in html
+    assert "not enough data for truck toll index" in html
+    assert not re.search(r"\bnan\b", html)
+
+
+def test_a_history_of_cloud_only_is_not_called_clear():
+    weekly = pd.read_csv(FIXTURES / "weekly_2026-11.csv")
+    assert site.this_week(weekly[weekly.week >= "2026-12-07"]) == (None, "2026-12-07")
+
+
+def test_every_week_of_the_table_has_one_square_that_tells_its_reading():
+    weekly = pd.read_csv(FIXTURES / "weekly_2026-11.csv")
+    for slim in (False, True):
+        squares = re.findall(r'<rect class="(c\d)"[^>]*><title>([^<]*)</title>', site.week_grid(weekly, slim))
+        assert len(squares) == len(weekly)
+        assert squares[3] == ("c3", "23 November 2026: 9 of 11 looks hot")
+        assert squares[-1] == ("c0", "21 December 2026: no clear picture")
+
+
+def test_a_middle_value_keeps_its_half():
+    assert (site.middle(pd.Series([120, 121])), site.middle(pd.Series([207]))) == ("120.5", "207")

@@ -24,6 +24,7 @@ small,.cap{font-size:13px;color:#4c5a55}
 .cmp{position:relative;overflow:hidden;touch-action:pan-y}
 .cmp img{aspect-ratio:1}
 .cmp .top{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--p)) 0 0)}
+.cmp .rest{position:absolute;inset:0;clip-path:inset(0 0 0 var(--p))}
 .cmp i{position:absolute;top:0;bottom:0;left:var(--p);width:2px;margin-left:-1px;background:#fff}
 .cmp i:after{content:"\2039\2009\203A";position:absolute;top:50%;left:50%;translate:-50% -50%;width:44px;height:44px;border-radius:50%;background:#fff;color:#111;font:700 18px/42px sans-serif;text-align:center;font-style:normal}
 .cmp span{position:absolute;top:10px;padding:4px 8px;background:#000c;color:#fff;font-size:12px}
