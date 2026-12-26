@@ -1,11 +1,11 @@
-"""python -m gfs update: read new pictures, then write the weekly table. python -m gfs score: the report."""
+"""python -m gfs update: read new pictures, then write the weekly table. score: the report. site: the page."""
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date
 
 import pandas as pd
 
-from . import evaluate, heat, lorry, official, report, s2td, scenes
+from . import evaluate, heat, lorry, official, report, s2td, scenes, site
 from .rules import ROOT, RULES
 
 DATA = ROOT / "data"
@@ -60,7 +60,9 @@ def update(end):
     s2td.forest()  # fetched once, before threads would race for it
     collect("heat_pictures.csv", RULES["steel"], RULES["heat"], site_box, heat.read_site, 12, end)
     collect("lorry_pictures.csv", RULES["road"], RULES["lorry"], lambda r: r["box"], lorry.read_road, 4, end)
-    table = evaluate.weekly_table(load("heat_pictures.csv"), load("lorry_pictures.csv"), official.toll())
+    toll = official.toll()
+    toll.rename_axis("date").to_csv(DATA / "toll_daily.csv")  # so the page builds without a download
+    table = evaluate.weekly_table(load("heat_pictures.csv"), load("lorry_pictures.csv"), toll)
     table.to_csv(DATA / "weekly.csv")
     print(f"data/weekly.csv: {len(table)} weeks, newest {table.index[-1]}")
 
@@ -72,5 +74,9 @@ if __name__ == "__main__":
     elif command == "score":
         report.write(load("heat_pictures.csv"), load("lorry_pictures.csv"), official.toll(),
                      official.crude_steel())
+    elif command == "site":
+        print(site.build())
+    elif command == "pictures":
+        site.pictures()
     else:
         sys.exit(__doc__)
